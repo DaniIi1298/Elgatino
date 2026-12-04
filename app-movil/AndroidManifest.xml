@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Elgatino - app-movil/AndroidManifest.xml
+     Ficha de la app de Android: nombre, icono, version, permisos (solo Internet) y pantalla principal. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.elgatino.movil"
     android:versionCode="2"
