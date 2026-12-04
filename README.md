@@ -47,7 +47,8 @@ La **rueda de abajo a la derecha** abre los Ajustes.
 4. En el PC saldrá una ventana *"Elgatino: aparato nuevo"*: pulsa **Sí**.
 5. En el móvil se abre un **tutorial**: elige las pestañas, tu ciudad y los mercados que quieras seguir.
 
-¿Se te ha olvidado la dirección? Abre `http://127.0.0.1:8770/conectar` en el PC para ver el QR otra vez.
+**¿Otro móvil, o se te ha olvidado la dirección?** Haz doble clic en **`conectar-movil.bat`**: arranca el panel si
+hace falta y vuelve a mostrar el QR y la dirección.
 
 ### Pantalla completa en el móvil (opcional)
 
@@ -61,8 +62,15 @@ encendida, instala la app **Elgatino** (`elgatino.apk`, en la sección **Release
 
 ## Uso diario
 
-- Arranca el panel con **`iniciar-panel.bat`**, o deja que se abra solo con Windows. La ventana
-  "Elgatino" tiene que seguir abierta, aunque sea minimizada.
+- Arranca el panel con **`iniciar-panel.bat`**, o deja que se abra solo con Windows. Funciona **sin ventana**:
+  aparece un **icono de Elgatino junto al reloj** de Windows. Al pulsarlo sale un menú para:
+  - *Conectar un móvil* (QR y dirección);
+  - *Mostrar u ocultar la ventana de actividad* (aparatos que se conectan, avisos…); también con doble clic.
+    Cerrar esa ventana no cierra Elgatino;
+  - *Cerrar Elgatino*.
+- Si el icono no se ve, puede estar escondido en la flecha **^** junto al reloj. Para dejarlo siempre a la vista,
+  arrástralo desde ahí a la barra de tareas.
+- ¿Prefieres la ventana de antes? Arráncalo con `python server.py --consola`.
 - El punto de abajo a la derecha está **verde** si hay conexión con el PC y **rojo** si no la hay.
 - Para que la pantalla del móvil no se apague mientras carga: *Opciones de desarrollador →
   Pantalla activa*. Con la app no hace falta.
@@ -84,13 +92,13 @@ encendida, instala la app **Elgatino** (`elgatino.apk`, en la sección **Release
 - **"No se ha podido establecer una conexión segura"**: el navegador ha añadido `https://`. Escribe la
   dirección a mano empezando por **`http://`**.
 - **El móvil no carga nada**:
-  - comprueba que está en la misma Wi‑Fi que el PC y que la ventana "Elgatino" sigue abierta;
+  - comprueba que está en la misma Wi‑Fi que el PC y que Elgatino está en marcha (icono junto al reloj);
   - vuelve a pasar `instalar.bat` para crear la regla del cortafuegos;
   - en Windows, tu red tiene que estar marcada como **privada** (*Configuración → Red e Internet →
     tu red → Tipo de perfil de red*).
 - **"Esperando permiso en el PC…"**: busca la ventana "Elgatino: aparato nuevo" en el PC y pulsa **Sí**.
 - **"Este aparato está rechazado"**: borra su IP de `denied` en `dispositivos.json` y reinicia el panel.
-- **Cambió la IP del PC** (por ejemplo, al reiniciar el router): la ventana del panel y `/conectar` muestran
+- **Cambió la IP del PC** (por ejemplo, al reiniciar el router): `conectar-movil.bat` y la ventana de actividad muestran
   la dirección nueva. Para evitarlo, fija la IP del PC y del móvil en el router.
 
 ## Configuración avanzada (`config.json`)
@@ -143,17 +151,21 @@ Cada archivo empieza con un comentario que explica qué hace.
 |---|---|
 | `instalar.bat` / `instalar.py` | Instalación guiada; se puede repetir sin problema. |
 | `iniciar-panel.bat` | Arranca el panel. |
+| `conectar-movil.bat` | Muestra el QR y la dirección para conectar un móvil (y arranca el panel si hace falta). |
 | `server.py` | El programa del PC: servidor web y acciones. Solo usa la biblioteca estándar de Python. |
 | `winsys.py` | Acceso a Windows con ctypes: CPU, GPU, volumen, procesos, teclado y ratón. |
 | `media.ps1` | Lee lo que suena en los controles multimedia de Windows. |
+| `tray.py` | El icono junto al reloj y su menú. |
+| `elgatino.ico` | El icono de Elgatino en Windows. |
 | `qr.py` | Genera el código QR de la página `/conectar`. |
 | `index.html` | El panel que abre el móvil. |
 | `app-movil/` | Código de la mini app de Android. |
 | `config.json`, `notas.json`, `dispositivos.json` | Se crean al usarlo. Son tuyos, no los compartas. |
+| `elgatino.log` | Lo que muestra la ventana de actividad. Se vacía en cada arranque. |
 
 ## Desinstalar
 
-1. Cierra la ventana "Elgatino".
+1. Cierra Elgatino: icono junto al reloj → *Cerrar Elgatino*.
 2. Pulsa Win+R, escribe `shell:startup` y borra "Elgatino".
 3. Quita la regla del cortafuegos, en PowerShell como administrador:
    `Remove-NetFirewallRule -DisplayName 'Elgatino (puerto 8770)'`
