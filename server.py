@@ -7,7 +7,10 @@ Programa principal del PC: usa un movil (aunque sea viejo) como panel del PC con
 - Datos de Internet (los pide el PC, no el movil): tiempo y mercados.
 - Guarda la configuracion en config.json, las notas en notas.json y los aparatos en dispositivos.json.
 
-Solo usa la biblioteca estandar de Python. Ejecuta:  python server.py  (o iniciar-panel.bat)
+- Funciona sin ventana, con un icono junto al reloj (tray.py); lo que pasa se apunta en elgatino.log.
+
+Solo usa la biblioteca estandar de Python. Ejecuta:  python server.py  (o iniciar-panel.bat).
+Con --consola se queda en la ventana de la consola, como en las primeras versiones.
 """
 import base64
 import hmac
@@ -27,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import qr
+import tray
 import winsys as W
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +39,8 @@ NOTES_PATH = os.path.join(HERE, "notas.json")
 INDEX_PATH = os.path.join(HERE, "index.html")
 MEDIA_PS1 = os.path.join(HERE, "media.ps1")
 DEVICES_PATH = os.path.join(HERE, "dispositivos.json")
+LOG_PATH = os.path.join(HERE, "elgatino.log")
+ICON_PATH = os.path.join(HERE, "elgatino.ico")
 
 # Cuatro filas de cuatro, una por tipo y cada una de un color, para encontrarlos sin leer.
 DEFAULT_SHORTCUTS = [
@@ -221,11 +227,12 @@ class MediaReader(threading.Thread):
         self.state = {"ok": False}
         self.art = b""
         self.art_ver = 0
+        self.proc = None
 
     def run(self):
         while True:
             try:
-                p = subprocess.Popen(
+                p = self.proc = subprocess.Popen(
                     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", MEDIA_PS1],
                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=W.NO_WINDOW)
                 for line in p.stdout:
@@ -445,7 +452,7 @@ def run_shortcut(sc):
     if "keys" in sc:
         W.press(sc["keys"])
     elif "run" in sc:
-        subprocess.Popen(sc["run"], shell=True)
+        subprocess.Popen('start "" ' + sc["run"], shell=True, creationflags=W.NO_WINDOW)
     elif "text" in sc:
         W.type_text(sc["text"])
     elif "url" in sc:
@@ -899,27 +906,172 @@ def lan_ip():
         s.close()
 
 
+HEADER = """Elgatino en marcha.
+Abre esta direccion en el navegador del movil (misma red Wi-Fi):
+
+   %s
+
+Esta ventana solo muestra la actividad: puedes cerrarla y Elgatino sigue funcionando.
+Opciones (conectar un movil, cerrar Elgatino...): icono de Elgatino junto al reloj de Windows.
+"""
+
+
+class Log:
+    """Lo que el panel escribe va a elgatino.log (y a la consola, si la hay).
+    La ventana de actividad muestra ese archivo. Si crece mucho, se vacia y se vuelve a empezar."""
+
+    MAX = 2 * 1024 * 1024
+
+    def __init__(self, header, console):
+        self.header, self.console, self.lock = header, console, threading.Lock()
+        self.f = open(LOG_PATH, "w", encoding="utf-8")
+        self.write(header + "\n")
+
+    def write(self, text):
+        with self.lock:
+            try:
+                if self.f.tell() > self.MAX:
+                    self.f.close()
+                    self.f = open(LOG_PATH, "w", encoding="utf-8")
+                    self.f.write(self.header + "\n(registro anterior borrado por tamano)\n\n")
+                self.f.write(text)
+                self.f.flush()
+            except (OSError, ValueError):
+                pass
+        if self.console:
+            try:
+                self.console.write(text)
+            except (OSError, ValueError):
+                pass
+
+    def flush(self):
+        if self.console:
+            try:
+                self.console.flush()
+            except (OSError, ValueError):
+                pass
+
+
+class ActivityWindow:
+    """Ventana que muestra elgatino.log en directo. Cerrarla no para el panel."""
+
+    def __init__(self):
+        self.proc = None
+
+    def visible(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def show(self):
+        if self.visible():
+            return
+        ps = ("$host.UI.RawUI.WindowTitle = 'Elgatino - actividad'; "
+              "Get-Content -LiteralPath '%s' -Wait -Encoding UTF8" % LOG_PATH.replace("'", "''"))
+        args = ["powershell", "-NoProfile", "-Command", ps]
+        try:  # conhost: ventana clasica, aunque el terminal por defecto sea otro
+            self.proc = subprocess.Popen(["conhost.exe"] + args)
+        except OSError:
+            self.proc = subprocess.Popen(args, creationflags=subprocess.CREATE_NEW_CONSOLE)
+
+    def hide(self):
+        if self.visible():
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)],
+                           capture_output=True, creationflags=W.NO_WINDOW)
+        self.proc = None
+
+    def toggle(self):
+        self.hide() if self.visible() else self.show()
+
+
+def port_in_use(port):
+    s = socket.socket()
+    s.settimeout(0.5)
+    try:
+        return s.connect_ex(("127.0.0.1", port)) == 0
+    finally:
+        s.close()
+
+
+def start_in_background(cfg):
+    """Vuelve a abrir el panel con pythonw (sin ventana) y termina. Devuelve False si no se puede."""
+    pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if not os.path.exists(pythonw):
+        return False
+    if port_in_use(int(cfg["port"])):
+        print("Elgatino ya esta en marcha: busca su icono junto al reloj de Windows.")
+        sys.exit(1)
+    subprocess.Popen([pythonw, os.path.abspath(__file__), "--fondo"], cwd=HERE, close_fds=True,
+                     creationflags=0x00000008 | 0x00000200)  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    print("Elgatino se ha abierto en segundo plano: busca su icono junto al reloj de Windows.")
+    return True
+
+
 def main():
     if sys.platform != "win32":
         sys.exit("Este servidor es solo para Windows.")
     cfg = load_config()
+    background = "--fondo" in sys.argv
+    # Normalmente se reabre sin ventana (pythonw). Con --consola se queda en esta ventana, como antes.
+    if not background and "--consola" not in sys.argv and start_in_background(cfg):
+        return
+    port = int(cfg["port"])
+    url = "http://%s:%s/?t=%s" % (lan_ip(), port, cfg["token"])
+    sys.stdout = sys.stderr = Log(HEADER % url, None if background else sys.__stdout__)
+    try:
+        srv = ThreadingHTTPServer(("0.0.0.0", port), None)
+    except OSError:
+        text = "Elgatino ya esta en marcha, o el puerto %d lo usa otro programa." % port
+        print(text)
+        tray.message("Elgatino", text, error=True)
+        sys.exit(1)
     sampler, media = Sampler(cfg), MediaReader()
     sampler.start()
     media.start()
     devices = Devices(cfg.get("approve_devices", True))
-    handler = make_handler(cfg, sampler, media, Processes(), WebData(cfg), devices)
-    srv = ThreadingHTTPServer(("0.0.0.0", int(cfg["port"])), handler)
-    url = "http://%s:%s/?t=%s" % (lan_ip(), cfg["port"], cfg["token"])
-    print("Elgatino en marcha.")
-    print("Abre esta direccion en el navegador del movil (misma red Wi-Fi):")
-    print("\n   " + url + "\n")
-    print("Con codigo QR: http://127.0.0.1:%s/conectar  (abrelo en este PC)" % cfg["port"])
-    print("Para finalizar la sesion: Ctrl+C o cierra esta ventana (minimizada sigue funcionando).", flush=True)
+    srv.RequestHandlerClass = make_handler(cfg, sampler, media, Processes(), WebData(cfg), devices)
+
+    window = ActivityWindow()
+
+    def connect():
+        os.startfile("http://127.0.0.1:%d/conectar" % port)
+
+    def close():
+        window.hide()
+        icon.stop()
+        srv.shutdown()
+
+    icon = tray.Tray("Elgatino: en marcha", ICON_PATH, [
+        ("Elgatino en marcha", None),
+        None,
+        ("Conectar un m\u00f3vil (QR y direcci\u00f3n)", connect),
+        (lambda: "Ocultar la ventana de actividad" if window.visible() else "Mostrar la ventana de actividad",
+         window.toggle),
+        ("Abrir la carpeta de Elgatino", lambda: os.startfile(HERE)),
+        None,
+        ("Cerrar Elgatino", close),
+    ], on_default=window.toggle)
+    icon.start()
+    icon.notify("Elgatino est\u00e1 en marcha",
+                "Sigue funcionando aqu\u00ed, sin ventana. Pulsa este icono para conectar un m\u00f3vil, "
+                "ver la actividad o cerrar Elgatino.")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        window.hide()
+        icon.stop()
+        if media.proc:
+            media.proc.kill()
+    os._exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        if "--fondo" in sys.argv:  # sin ventana: se avisa con un mensaje para que el error no pase desapercibido
+            tray.message("Elgatino", "Elgatino se ha cerrado por un error. Los detalles estan en elgatino.log, "
+                         "y puedes ver el error en pantalla abriendo:  python server.py --consola", error=True)
+        sys.exit(1)
