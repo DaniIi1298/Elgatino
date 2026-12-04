@@ -1,3 +1,6 @@
+# Elgatino - .gitignore
+# Lo que git nunca sube a GitHub: datos personales, herramientas pesadas y la llave de firma.
+
 # Datos de cada instalacion: codigo de acceso, notas y aparatos aprobados. Nunca se suben.
 config.json
 notas.json
