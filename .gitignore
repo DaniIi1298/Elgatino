@@ -5,6 +5,7 @@
 config.json
 notas.json
 dispositivos.json
+elgatino.log
 *.tmp
 
 # Python
