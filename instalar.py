@@ -110,7 +110,8 @@ def main():
     if port_open(port):
         print("  El panel ya esta en marcha.")
     else:
-        subprocess.Popen(["cmd", "/c", "start", "Elgatino", "/min", bat], cwd=HERE)
+        # El titulo va siempre entre comillas: si no, "start" lo toma por el programa a abrir.
+        subprocess.Popen('cmd /c start "Elgatino" /min "%s"' % bat, cwd=HERE)
         for _ in range(30):
             if port_open(port):
                 break
