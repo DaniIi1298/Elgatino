@@ -29,6 +29,11 @@ def powershell(command, elevated=False):
                           capture_output=True, text=True, encoding="oem", errors="replace")
 
 
+def firewall_rule_exists(name):
+    return powershell("if (Get-NetFirewallRule -DisplayName '%s' -ErrorAction SilentlyContinue) {exit 0} else {exit 1}"
+                      % name.replace("'", "''")).returncode == 0
+
+
 def ask(question, default=True):
     hint = "[S/n]" if default else "[s/N]"
     while True:
@@ -100,22 +105,29 @@ def main():
     print("  Pestanas, ciudad y mercados se eligen luego desde el movil (tutorial).")
 
     title("2. Cortafuegos de Windows")
-    exists = powershell("if (Get-NetFirewallRule -DisplayName '%s' -ErrorAction SilentlyContinue) {exit 0} else {exit 1}"
-                        % rule).returncode == 0
-    if exists:
-        print("  La regla '%s' ya existe." % rule)
+    # Dos reglas, las dos solo para la red local y solo en redes privadas:
+    # - el puerto del panel (para cualquier programa, por ejemplo con python server.py --consola);
+    # - pythonw.exe en ese puerto: Elgatino funciona sin ventana con pythonw y, sin una regla para el
+    #   programa, Windows pregunta la primera vez (y si se pulsa Cancelar, lo bloquea).
+    rules = {rule: "-LocalPort %d" % port}
+    pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    if os.path.exists(pythonw):
+        rules[rule + " - pythonw"] = "-LocalPort %d -Program '%s'" % (port, pythonw.replace("'", "''"))
+    missing = [name for name in rules if not firewall_rule_exists(name)]
+    if not missing:
+        print("  Las reglas del cortafuegos ya existen.")
     else:
         print("  Para que el movil pueda conectar hace falta abrir el puerto %d," % port)
         print("  solo para tu red local y solo en redes marcadas como privadas.")
-        if ask("Crear la regla? (Windows pedira permiso de administrador)"):
-            powershell("New-NetFirewallRule -DisplayName '%s' -Direction Inbound -Action Allow -Protocol TCP "
-                       "-LocalPort %d -Profile Private -RemoteAddress LocalSubnet | Out-Null" % (rule, port),
-                       elevated=True)
-            ok = powershell("if (Get-NetFirewallRule -DisplayName '%s' -ErrorAction SilentlyContinue) {exit 0} else {exit 1}"
-                            % rule).returncode == 0
-            print("  Regla creada." if ok else "  No se ha creado (quizas se cancelo el permiso). Puedes repetir instalar.bat.")
+        if ask("Crear las reglas? (Windows pedira permiso de administrador una vez)"):
+            powershell("; ".join(
+                "New-NetFirewallRule -DisplayName '%s' -Direction Inbound -Action Allow -Protocol TCP %s "
+                "-Profile Private -RemoteAddress LocalSubnet | Out-Null" % (name.replace("'", "''"), rules[name])
+                for name in missing), elevated=True)
+            ok = all(firewall_rule_exists(name) for name in missing)
+            print("  Reglas creadas." if ok else "  No se han creado (quizas se cancelo el permiso). Puedes repetir instalar.bat.")
         else:
-            print("  Sin la regla, es probable que el movil no pueda conectar.")
+            print("  Sin las reglas, es probable que el movil no pueda conectar.")
 
     r = powershell("Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -ne 'Disconnected' } | "
                    "ForEach-Object { $_.Name + '|' + $_.NetworkCategory }")
