@@ -1,4 +1,6 @@
-"""Codigo QR minimo (modo byte, correccion M, versiones 1-10) para mostrar la direccion del panel.
+"""Elgatino - qr.py
+
+Codigo QR minimo (modo byte, correccion M, versiones 1-10) para mostrar la direccion del panel.
 
 Sigue el estandar ISO/IEC 18004 al estilo de la biblioteca de referencia de Project Nayuki.
 Solo usa la biblioteca estandar. Uso: qr.svg("http://...")  ->  texto SVG.
