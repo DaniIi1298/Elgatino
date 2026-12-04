@@ -1,0 +1,18 @@
+# Datos de cada instalacion: codigo de acceso, notas y aparatos aprobados. Nunca se suben.
+config.json
+notas.json
+dispositivos.json
+*.tmp
+
+# Python
+__pycache__/
+
+# Herramientas descargadas (adb, Java, SDK de Android): pesan mucho y tienen su propia licencia
+adb/
+herramientas-android/
+
+# App de Android: la llave de firma es privada; el .apk se publica en Releases
+app-movil/build/
+app-movil/*.apk
+app-movil/*.idsig
+app-movil/*.keystore

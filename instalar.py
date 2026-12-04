@@ -1,0 +1,136 @@
+"""Deja Elgatino listo en este PC: configuracion, cortafuegos, arranque con Windows y QR para el movil.
+
+Lo abre instalar.bat. Se puede repetir sin problema: solo hace lo que falte.
+"""
+import base64
+import os
+import socket
+import subprocess
+import sys
+import time
+import webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+os.chdir(HERE)
+sys.path.insert(0, HERE)
+
+
+def powershell(command, elevated=False):
+    """Ejecuta PowerShell. Con elevated=True, Windows pide permiso de administrador (UAC)."""
+    encoded = base64.b64encode(command.encode("utf-16-le")).decode()
+    if elevated:
+        command = ("Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
+                   "-ArgumentList '-NoProfile','-EncodedCommand','%s'" % encoded)
+        encoded = base64.b64encode(command.encode("utf-16-le")).decode()
+    return subprocess.run(["powershell", "-NoProfile", "-EncodedCommand", encoded],
+                          capture_output=True, text=True, encoding="oem", errors="replace")
+
+
+def ask(question, default=True):
+    hint = "[S/n]" if default else "[s/N]"
+    while True:
+        a = input("  %s %s: " % (question, hint)).strip().lower()
+        if not a:
+            return default
+        if a in ("s", "si", "y", "yes"):
+            return True
+        if a in ("n", "no"):
+            return False
+
+
+def title(text):
+    print("\n== " + text + " " + "=" * max(3, 60 - len(text)))
+
+
+def port_open(port):
+    s = socket.socket()
+    s.settimeout(0.5)
+    try:
+        return s.connect_ex(("127.0.0.1", port)) == 0
+    finally:
+        s.close()
+
+
+def main():
+    if sys.platform != "win32":
+        sys.exit("Elgatino solo funciona en Windows.")
+    print("\n  ELGATINO - instalacion\n")
+    print("  Convierte un movil (aunque sea antiguo) en un panel para este PC, por Wi-Fi.")
+
+    import server  # crea config.json con un codigo de acceso nuevo si no existe
+    cfg = server.load_config()
+    port = int(cfg["port"])
+    rule = "Elgatino (puerto %d)" % port
+
+    title("1. Configuracion")
+    print("  config.json listo. Puerto %d, codigo de acceso generado." % port)
+    print("  Pestanas, ciudad y mercados se eligen luego desde el movil (tutorial).")
+
+    title("2. Cortafuegos de Windows")
+    exists = powershell("if (Get-NetFirewallRule -DisplayName '%s' -ErrorAction SilentlyContinue) {exit 0} else {exit 1}"
+                        % rule).returncode == 0
+    if exists:
+        print("  La regla '%s' ya existe." % rule)
+    else:
+        print("  Para que el movil pueda conectar hace falta abrir el puerto %d," % port)
+        print("  solo para tu red local y solo en redes marcadas como privadas.")
+        if ask("Crear la regla? (Windows pedira permiso de administrador)"):
+            powershell("New-NetFirewallRule -DisplayName '%s' -Direction Inbound -Action Allow -Protocol TCP "
+                       "-LocalPort %d -Profile Private -RemoteAddress LocalSubnet | Out-Null" % (rule, port),
+                       elevated=True)
+            ok = powershell("if (Get-NetFirewallRule -DisplayName '%s' -ErrorAction SilentlyContinue) {exit 0} else {exit 1}"
+                            % rule).returncode == 0
+            print("  Regla creada." if ok else "  No se ha creado (quizas se cancelo el permiso). Puedes repetir instalar.bat.")
+        else:
+            print("  Sin la regla, es probable que el movil no pueda conectar.")
+
+    r = powershell("Get-NetConnectionProfile | Where-Object { $_.IPv4Connectivity -ne 'Disconnected' } | "
+                   "ForEach-Object { $_.Name + '|' + $_.NetworkCategory }")
+    for line in r.stdout.splitlines():
+        if line.strip().endswith("|Public"):
+            name = line.rsplit("|", 1)[0]
+            print("\n  AVISO: tu red '%s' esta marcada como PUBLICA y el panel no funcionara en ella." % name)
+            print("  Si es la red de tu casa, cambiala a privada: Configuracion > Red e Internet >")
+            print("  (Wi-Fi o Ethernet) > tu red > Tipo de perfil de red: Privada.")
+
+    title("3. Arranque con Windows")
+    startup = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs\Startup")
+    link = os.path.join(startup, "Elgatino.lnk")
+    bat = os.path.join(HERE, "iniciar-panel.bat")
+    if os.path.exists(link):
+        print("  Ya arranca solo al iniciar sesion.")
+    elif ask("Que el panel se abra solo (minimizado) al encender el PC?"):
+        powershell("$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $s.TargetPath = '%s'; "
+                   "$s.WorkingDirectory = '%s'; $s.WindowStyle = 7; $s.Description = 'Elgatino'; $s.Save()"
+                   % (link.replace("'", "''"), bat.replace("'", "''"), HERE.replace("'", "''")))
+        print("  Hecho." if os.path.exists(link) else "  No se pudo crear el acceso directo.")
+        print("  Para quitarlo: Win+R, escribe shell:startup y borra 'Elgatino'.")
+
+    title("4. Arrancar el panel")
+    if port_open(port):
+        print("  El panel ya esta en marcha.")
+    else:
+        subprocess.Popen(["cmd", "/c", "start", "Elgatino", "/min", bat], cwd=HERE)
+        for _ in range(30):
+            if port_open(port):
+                break
+            time.sleep(0.5)
+        print("  En marcha (ventana 'Elgatino' minimizada en la barra de tareas; no la cierres)."
+              if port_open(port) else "  No ha arrancado. Abre iniciar-panel.bat para ver el error.")
+
+    url = "http://%s:%d/?t=%s" % (server.lan_ip(), port, cfg["token"])
+    title("5. Conectar el movil")
+    print("  Se abre en el navegador una pagina con un codigo QR para el movil.")
+    print("  O escribe en el navegador del movil (misma Wi-Fi):\n\n     %s\n" % url)
+    print("  La primera vez, en este PC saldra una ventana para permitir el movil: pulsa Si.")
+    print("  Para volver a ver el QR: http://127.0.0.1:%d/conectar" % port)
+    if port_open(port) and "--sin-navegador" not in sys.argv:
+        webbrowser.open("http://127.0.0.1:%d/conectar" % port)
+    print("\n  Listo. Ya puedes cerrar esta ventana.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\n  Cancelado.")
