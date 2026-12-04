@@ -1,5 +1,7 @@
 @echo off
-rem Elgatino - instalacion en Windows. Doble clic y sigue las preguntas.
+rem Elgatino - instalar.bat
+rem Instalacion en Windows: doble clic y sigue las preguntas. Comprueba que hay Python 3.8 o
+rem superior (si no, ofrece instalarlo con winget) y lanza instalar.py, que hace el resto.
 cd /d "%~dp0"
 title Elgatino - Instalacion
 
