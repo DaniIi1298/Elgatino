@@ -1,4 +1,6 @@
-# Compila la mini app "Elgatino" sin Android Studio. Resultado: elgatino.apk
+# Elgatino - app-movil/compilar.ps1
+# Compila la mini app de Android sin Android Studio. Resultado: elgatino.apk
+# Necesita la carpeta herramientas-android junto al proyecto (ver README, "Compilar la app de Android").
 # Uso: powershell -ExecutionPolicy Bypass -File compilar.ps1
 $ErrorActionPreference = 'Stop'
 $here  = $PSScriptRoot
