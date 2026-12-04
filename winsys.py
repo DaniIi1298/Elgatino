@@ -1,5 +1,8 @@
-"""Acceso a Windows con ctypes (sin librerias externas): sistema, GPU, volumen,
-procesos, teclado y raton."""
+"""Elgatino - winsys.py
+
+Acceso a Windows con ctypes (sin librerias externas): CPU, memoria, discos, red, GPU, volumen,
+procesos, teclado, raton y ventanas de aviso. Lo usa server.py.
+"""
 import ctypes
 import ctypes.wintypes as wt
 import json
