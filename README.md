@@ -137,6 +137,8 @@ Cada atajo puede llevar además `icon`, `color` y `hint`:
 
 ## Archivos
 
+Cada archivo empieza con un comentario que explica qué hace.
+
 | Archivo | Para qué |
 |---|---|
 | `instalar.bat` / `instalar.py` | Instalación guiada; se puede repetir sin problema. |
