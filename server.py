@@ -1,6 +1,13 @@
-"""Elgatino: usa un movil (aunque sea viejo) como panel del PC con Windows, por Wi-Fi.
+"""Elgatino - server.py
 
-Solo usa la biblioteca estandar de Python. Ejecuta:  python server.py
+Programa principal del PC: usa un movil (aunque sea viejo) como panel del PC con Windows, por Wi-Fi.
+- Servidor web en la red local que entrega el panel (index.html) y responde a sus peticiones (/api/...).
+- Seguridad: codigo de acceso en la direccion, aprobacion de cada aparato nuevo y bloqueo tras fallos.
+- Acciones: volumen, musica, atajos de teclado, programas, procesos, raton y teclado (con winsys.py).
+- Datos de Internet (los pide el PC, no el movil): tiempo y mercados.
+- Guarda la configuracion en config.json, las notas en notas.json y los aparatos en dispositivos.json.
+
+Solo usa la biblioteca estandar de Python. Ejecuta:  python server.py  (o iniciar-panel.bat)
 """
 import base64
 import hmac
