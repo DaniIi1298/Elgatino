@@ -1,2 +1,5 @@
+# Elgatino - .gitattributes
+# Fuerza saltos de linea de Windows (CRLF) en .bat y .ps1 al descargar el proyecto:
+# con saltos de Linux, cmd y PowerShell pueden fallar al ejecutarlos.
 *.bat text eol=crlf
 *.ps1 text eol=crlf
