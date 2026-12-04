@@ -1,3 +1,8 @@
+/*
+ * Elgatino - app-movil/src/com/elgatino/movil/MainActivity.java
+ * Unica pantalla de la app: abre el panel del PC a pantalla completa, en horizontal y sin que
+ * se apague la pantalla. Guarda la direccion del panel y tiene un menu con el boton Atras.
+ */
 package com.elgatino.movil;
 
 import android.app.Activity;
