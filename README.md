@@ -96,6 +96,10 @@ encendida, instala la app **Elgatino** (`elgatino.apk`, en la sección **Release
   - vuelve a pasar `instalar.bat` para crear la regla del cortafuegos;
   - en Windows, tu red tiene que estar marcada como **privada** (*Configuración → Red e Internet →
     tu red → Tipo de perfil de red*).
+- **Windows pregunta si Python puede usar las redes privadas o públicas**: marca solo **Redes privadas** y pulsa
+  **Permitir**. No pulses *Cancelar*, porque Windows lo toma como "bloquear" y el móvil no podrá conectar. Si ya lo
+  pulsaste: *Firewall de Windows Defender → Permitir una aplicación a través del firewall → Cambiar la
+  configuración*, y marca la casilla *Privada* de las entradas de Python (`pythonw.exe`).
 - **"Esperando permiso en el PC…"**: busca la ventana "Elgatino: aparato nuevo" en el PC y pulsa **Sí**.
 - **"Este aparato está rechazado"**: borra su IP de `denied` en `dispositivos.json` y reinicia el panel.
 - **Cambió la IP del PC** (por ejemplo, al reiniciar el router): `conectar-movil.bat` y la ventana de actividad muestran
@@ -168,7 +172,7 @@ Cada archivo empieza con un comentario que explica qué hace.
 1. Cierra Elgatino: icono junto al reloj → *Cerrar Elgatino*.
 2. Pulsa Win+R, escribe `shell:startup` y borra "Elgatino".
 3. Quita la regla del cortafuegos, en PowerShell como administrador:
-   `Remove-NetFirewallRule -DisplayName 'Elgatino (puerto 8770)'`
+   `Remove-NetFirewallRule -DisplayName 'Elgatino (puerto 8770)', 'Elgatino (puerto 8770) - pythonw'`
 4. Borra la carpeta.
 
 ## Compilar la app de Android
