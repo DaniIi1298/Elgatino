@@ -1,3 +1,4 @@
+# Elgatino - media.ps1
 # Lee lo que suena en los controles multimedia de Windows (Spotify, navegadores,
 # Reproductor...) y escribe una linea JSON por segundo. La lanza server.py.
 $ErrorActionPreference = 'SilentlyContinue'
