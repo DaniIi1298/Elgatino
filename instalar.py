@@ -1,4 +1,6 @@
-"""Deja Elgatino listo en este PC: configuracion, cortafuegos, arranque con Windows y QR para el movil.
+"""Elgatino - instalar.py
+
+Deja Elgatino listo en este PC: configuracion, cortafuegos, arranque con Windows y QR para el movil.
 
 Lo abre instalar.bat. Se puede repetir sin problema: solo hace lo que falte.
 """
