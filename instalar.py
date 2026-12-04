@@ -3,6 +3,7 @@
 Deja Elgatino listo en este PC: configuracion, cortafuegos, arranque con Windows y QR para el movil.
 
 Lo abre instalar.bat. Se puede repetir sin problema: solo hace lo que falte.
+Con --conectar (lo usa conectar-movil.bat) solo arranca el panel si hace falta y abre la pagina del QR.
 """
 import base64
 import os
@@ -53,6 +54,36 @@ def port_open(port):
         s.close()
 
 
+def start_panel(port):
+    """Arranca el panel (sin ventana, con icono junto al reloj) si no esta en marcha. Devuelve True si responde."""
+    if port_open(port):
+        return True
+    bat = os.path.join(HERE, "iniciar-panel.bat")
+    # El titulo va siempre entre comillas: si no, "start" lo toma por el programa a abrir.
+    subprocess.Popen('cmd /c start "Elgatino" /min "%s"' % bat, cwd=HERE)
+    for _ in range(30):
+        if port_open(port):
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def connect():
+    """conectar-movil.bat: arranca el panel si hace falta y abre la pagina con el QR y la direccion."""
+    import server
+    cfg = server.load_config()
+    port = int(cfg["port"])
+    print("\n  ELGATINO - conectar un movil\n")
+    if not start_panel(port):
+        print("  El panel no ha arrancado. Abre iniciar-panel.bat para ver el error.")
+        return
+    print("  Direccion para el movil (misma Wi-Fi):\n")
+    print("     http://%s:%d/?t=%s\n" % (server.lan_ip(), port, cfg["token"]))
+    print("  Se abre en el navegador una pagina con el codigo QR.")
+    print("  La primera vez, en este PC saldra una ventana para permitir el movil: pulsa Si.")
+    webbrowser.open("http://127.0.0.1:%d/conectar" % port)
+
+
 def main():
     if sys.platform != "win32":
         sys.exit("Elgatino solo funciona en Windows.")
@@ -101,7 +132,7 @@ def main():
     bat = os.path.join(HERE, "iniciar-panel.bat")
     if os.path.exists(link):
         print("  Ya arranca solo al iniciar sesion.")
-    elif ask("Que el panel se abra solo (minimizado) al encender el PC?"):
+    elif ask("Que el panel se abra solo (sin ventana) al encender el PC?"):
         powershell("$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%s'); $s.TargetPath = '%s'; "
                    "$s.WorkingDirectory = '%s'; $s.WindowStyle = 7; $s.Description = 'Elgatino'; $s.Save()"
                    % (link.replace("'", "''"), bat.replace("'", "''"), HERE.replace("'", "''")))
@@ -112,21 +143,15 @@ def main():
     if port_open(port):
         print("  El panel ya esta en marcha.")
     else:
-        # El titulo va siempre entre comillas: si no, "start" lo toma por el programa a abrir.
-        subprocess.Popen('cmd /c start "Elgatino" /min "%s"' % bat, cwd=HERE)
-        for _ in range(30):
-            if port_open(port):
-                break
-            time.sleep(0.5)
-        print("  En marcha (ventana 'Elgatino' minimizada en la barra de tareas; no la cierres)."
-              if port_open(port) else "  No ha arrancado. Abre iniciar-panel.bat para ver el error.")
+        print("  En marcha, sin ventana: busca el icono de Elgatino junto al reloj de Windows."
+              if start_panel(port) else "  No ha arrancado. Abre iniciar-panel.bat para ver el error.")
 
     url = "http://%s:%d/?t=%s" % (server.lan_ip(), port, cfg["token"])
     title("5. Conectar el movil")
     print("  Se abre en el navegador una pagina con un codigo QR para el movil.")
     print("  O escribe en el navegador del movil (misma Wi-Fi):\n\n     %s\n" % url)
     print("  La primera vez, en este PC saldra una ventana para permitir el movil: pulsa Si.")
-    print("  Para volver a ver el QR: http://127.0.0.1:%d/conectar" % port)
+    print("  Para conectar otro movil o volver a ver la direccion: conectar-movil.bat")
     if port_open(port) and "--sin-navegador" not in sys.argv:
         webbrowser.open("http://127.0.0.1:%d/conectar" % port)
     print("\n  Listo. Ya puedes cerrar esta ventana.")
@@ -134,6 +159,6 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        connect() if "--conectar" in sys.argv else main()
     except KeyboardInterrupt:
         print("\n  Cancelado.")
