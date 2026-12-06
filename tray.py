@@ -17,6 +17,7 @@ LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
 WM_DESTROY, WM_CLOSE, WM_COMMAND, WM_NULL = 0x0002, 0x0010, 0x0111, 0x0000
+WM_QUERYENDSESSION, WM_ENDSESSION = 0x0011, 0x0016
 WM_LBUTTONUP, WM_RBUTTONUP, WM_LBUTTONDBLCLK = 0x0202, 0x0205, 0x0203
 WM_APP = 0x8000
 WM_TRAY = WM_APP + 1
@@ -91,8 +92,10 @@ class Tray:
     """Icono en la bandeja. items: lista de (texto, funcion) o None para una raya separadora.
     El texto puede ser una funcion que lo devuelve (por ejemplo, "Mostrar" u "Ocultar")."""
 
-    def __init__(self, tip, icon_path, items, on_default=None):
+    def __init__(self, tip, icon_path, items, on_default=None, on_end_session=None):
+        """on_end_session: se llama cuando Windows va a apagarse, reiniciarse o cerrar la sesion."""
         self.tip, self.icon_path, self.items, self.on_default = tip, icon_path, items, on_default
+        self.on_end_session = on_end_session
         self.hwnd = None
         self._proc = WNDPROC(self._wndproc)  # se guarda para que Python no lo libere
         self._ready = threading.Event()
@@ -167,6 +170,15 @@ class Tray:
             elif event == WM_LBUTTONDBLCLK:
                 self._run(self.on_default)
             return 0
+        if msg in (WM_QUERYENDSESSION, WM_ENDSESSION):
+            # Windows se apaga: se avisa (sin esperar) para que no se abran mas programas, porque
+            # Windows ya no los deja arrancar y mostraria un error. Se responde que si se puede cerrar.
+            if self.on_end_session and (msg == WM_QUERYENDSESSION or wparam):
+                try:
+                    self.on_end_session()
+                except Exception:
+                    pass
+            return 1 if msg == WM_QUERYENDSESSION else 0
         if msg == self.taskbar_created:  # el Explorador se ha reiniciado: hay que volver a poner el icono
             self._add()
             return 0
