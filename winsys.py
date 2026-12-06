@@ -88,19 +88,50 @@ def uptime():
     return k32.GetTickCount64() // 1000
 
 
+class _MIB_IF_ROW2(ctypes.Structure):
+    """Una fila de GetIfTable2 (iphlpapi): datos y contadores de una tarjeta de red. Ocupa 1352 bytes."""
+    _fields_ = [("InterfaceLuid", ctypes.c_uint64), ("InterfaceIndex", wt.ULONG), ("InterfaceGuid", ctypes.c_byte * 16),
+                ("Alias", wt.WCHAR * 257), ("Description", wt.WCHAR * 257), ("PhysicalAddressLength", wt.ULONG),
+                ("PhysicalAddress", ctypes.c_ubyte * 32), ("PermanentPhysicalAddress", ctypes.c_ubyte * 32),
+                ("Mtu", wt.ULONG), ("Type", wt.ULONG), ("TunnelType", ctypes.c_int), ("MediaType", ctypes.c_int),
+                ("PhysicalMediumType", ctypes.c_int), ("AccessType", ctypes.c_int), ("DirectionType", ctypes.c_int),
+                ("Flags", ctypes.c_ubyte), ("OperStatus", ctypes.c_int), ("AdminStatus", ctypes.c_int),
+                ("MediaConnectState", ctypes.c_int), ("NetworkGuid", ctypes.c_byte * 16), ("ConnectionType", ctypes.c_int),
+                ("TransmitLinkSpeed", ctypes.c_uint64), ("ReceiveLinkSpeed", ctypes.c_uint64),
+                ("InOctets", ctypes.c_uint64), ("InUcastPkts", ctypes.c_uint64), ("InNUcastPkts", ctypes.c_uint64),
+                ("InDiscards", ctypes.c_uint64), ("InErrors", ctypes.c_uint64), ("InUnknownProtos", ctypes.c_uint64),
+                ("InUcastOctets", ctypes.c_uint64), ("InMulticastOctets", ctypes.c_uint64),
+                ("InBroadcastOctets", ctypes.c_uint64), ("OutOctets", ctypes.c_uint64), ("OutUcastPkts", ctypes.c_uint64),
+                ("OutNUcastPkts", ctypes.c_uint64), ("OutDiscards", ctypes.c_uint64), ("OutErrors", ctypes.c_uint64),
+                ("OutUcastOctets", ctypes.c_uint64), ("OutMulticastOctets", ctypes.c_uint64),
+                ("OutBroadcastOctets", ctypes.c_uint64), ("OutQLen", ctypes.c_uint64)]
+
+
+_iphlp = ctypes.windll.iphlpapi
+_iphlp.GetIfTable2.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+_iphlp.GetIfTable2.restype = wt.ULONG
+_iphlp.FreeMibTable.argtypes = [ctypes.c_void_p]
+
+
 def net_bytes():
-    """Bytes totales recibidos/enviados segun 'netstat -e' (no requiere admin)."""
-    try:
-        raw = subprocess.run(["netstat", "-e"], capture_output=True, timeout=5,
-                             creationflags=NO_WINDOW).stdout
-    except Exception:
+    """Bytes totales recibidos/enviados por las tarjetas de red fisicas (GetIfTable2, sin admin).
+    Antes se usaba "netstat -e", pero abrir un programa cada segundo daba error al apagar el PC
+    (Windows ya no deja arrancar programas) y en algunos equipos netstat da cifras 10 veces mas altas."""
+    table = ctypes.c_void_p()
+    if _iphlp.GetIfTable2(ctypes.byref(table)) != 0 or not table.value:
         return None
-    for line in raw.decode("ascii", errors="replace").splitlines():
-        if line.strip().lower().startswith("bytes"):
-            nums = re.findall(r"\d+", line)
-            if len(nums) >= 2:
-                return int(nums[0]), int(nums[1])
-    return None
+    try:
+        count = ctypes.c_ulong.from_address(table.value).value
+        rows = (_MIB_IF_ROW2 * count).from_address(table.value + 8)  # la tabla empieza tras NumEntries (alineado a 8)
+        received = sent = 0
+        for row in rows:
+            # Flags: bit 0 = tarjeta fisica, bit 1 = capa de filtro (repetiria los mismos bytes). Tipo 24 = loopback.
+            if row.Flags & 1 and not row.Flags & 2 and row.Type != 24:
+                received += row.InOctets
+                sent += row.OutOctets
+        return received, sent
+    finally:
+        _iphlp.FreeMibTable(table)
 
 
 # ======================================================= GPU (contadores PDH)
