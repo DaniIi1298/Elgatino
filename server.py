@@ -40,6 +40,8 @@ INDEX_PATH = os.path.join(HERE, "index.html")
 MEDIA_PS1 = os.path.join(HERE, "media.ps1")
 DEVICES_PATH = os.path.join(HERE, "dispositivos.json")
 LOG_PATH = os.path.join(HERE, "elgatino.log")
+# Se activa cuando Windows se apaga o cierra la sesion: a partir de ahi no se abre ningun programa.
+SHUTTING_DOWN = threading.Event()
 ICON_PATH = os.path.join(HERE, "elgatino.ico")
 
 # Cuatro filas de cuatro, una por tipo y cada una de un color, para encontrarlos sin leer.
@@ -230,7 +232,7 @@ class MediaReader(threading.Thread):
         self.proc = None
 
     def run(self):
-        while True:
+        while not SHUTTING_DOWN.is_set():
             try:
                 p = self.proc = subprocess.Popen(
                     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", MEDIA_PS1],
@@ -252,7 +254,7 @@ class MediaReader(threading.Thread):
                 pass
             with self.lock:
                 self.state = {"ok": False}
-            time.sleep(5)
+            SHUTTING_DOWN.wait(5)  # espera 5 s antes de reabrirlo, salvo si Windows se esta apagando
 
     def snapshot(self):
         with self.lock:
@@ -974,8 +976,11 @@ class ActivityWindow:
 
     def hide(self):
         if self.visible():
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)],
-                           capture_output=True, creationflags=W.NO_WINDOW)
+            if SHUTTING_DOWN.is_set():  # al apagar no se puede abrir taskkill: se cierra la ventana sin mas
+                self.proc.kill()
+            else:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)],
+                               capture_output=True, creationflags=W.NO_WINDOW)
         self.proc = None
 
     def toggle(self):
@@ -1039,6 +1044,15 @@ def main():
         icon.stop()
         srv.shutdown()
 
+    def windows_shutting_down():
+        if SHUTTING_DOWN.is_set():  # Windows avisa dos veces (pregunta y confirmacion)
+            return
+        SHUTTING_DOWN.set()
+        print(time.strftime("%H:%M:%S"), "Windows se esta apagando o cerrando la sesion: Elgatino se cierra.", flush=True)
+        if media.proc:
+            media.proc.kill()
+        window.hide()
+
     icon = tray.Tray("Elgatino: en marcha", ICON_PATH, [
         ("Elgatino en marcha", None),
         None,
@@ -1048,7 +1062,7 @@ def main():
         ("Abrir la carpeta de Elgatino", lambda: os.startfile(HERE)),
         None,
         ("Cerrar Elgatino", close),
-    ], on_default=window.toggle)
+    ], on_default=window.toggle, on_end_session=windows_shutting_down)
     icon.start()
     icon.notify("Elgatino est\u00e1 en marcha",
                 "Sigue funcionando aqu\u00ed, sin ventana. Pulsa este icono para conectar un m\u00f3vil, "
