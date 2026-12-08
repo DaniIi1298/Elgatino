@@ -34,6 +34,27 @@ def firewall_rule_exists(name):
                       % name.replace("'", "''")).returncode == 0
 
 
+def unblock_files():
+    """Quita la marca de "descargado de Internet" a los archivos de esta carpeta.
+
+    Al descomprimir el ZIP de GitHub, Windows marca cada archivo como venido de Internet
+    (un flujo oculto llamado Zone.Identifier). Con esa marca, al arrancar el PC sale
+    "Advertencia de seguridad - Abrir archivo" para iniciar-panel.bat. Quitarla es lo mismo
+    que desmarcar "Preguntar siempre" en ese aviso, pero para todos los archivos de Elgatino.
+    Devuelve cuantos archivos tenian la marca.
+    """
+    count = 0
+    for root, dirs, files in os.walk(HERE):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for f in files:
+            try:
+                os.remove(os.path.join(root, f) + ":Zone.Identifier")
+                count += 1
+            except OSError:
+                pass  # no tenia la marca (o el disco no es NTFS)
+    return count
+
+
 def ask(question, default=True):
     hint = "[S/n]" if default else "[s/N]"
     while True:
@@ -103,6 +124,9 @@ def main():
     title("1. Configuracion")
     print("  config.json listo. Puerto %d, codigo de acceso generado." % port)
     print("  Pestanas, ciudad y mercados se eligen luego desde el movil (tutorial).")
+    if unblock_files():
+        print("  Quitada la marca de 'descargado de Internet' a los archivos de Elgatino,")
+        print("  para que Windows no pregunte cada vez que se abren al encender el PC.")
 
     title("2. Cortafuegos de Windows")
     # Dos reglas, las dos solo para la red local y solo en redes privadas:
