@@ -100,6 +100,10 @@ encendida, instala la app **Elgatino** (`elgatino.apk`, en la sección **Release
   **Permitir**. No pulses *Cancelar*, porque Windows lo toma como "bloquear" y el móvil no podrá conectar. Si ya lo
   pulsaste: *Firewall de Windows Defender → Permitir una aplicación a través del firewall → Cambiar la
   configuración*, y marca la casilla *Privada* de las entradas de Python (`pythonw.exe`).
+- **Al encender el PC sale "Advertencia de seguridad - Abrir archivo" para `iniciar-panel.bat`**: Windows marca
+  como "descargado de Internet" todo lo que viene del ZIP. `instalar.bat` quita esa marca a los archivos de
+  Elgatino, así que basta con volver a pasarlo (o desmarcar *Preguntar siempre antes de abrir este archivo* y pulsar
+  *Ejecutar*). Al abrir `instalar.bat` la primera vez, Windows puede preguntar también: es normal.
 - **"Esperando permiso en el PC…"**: busca la ventana "Elgatino: aparato nuevo" en el PC y pulsa **Sí**.
 - **"Este aparato está rechazado"**: borra su IP de `denied` en `dispositivos.json` y reinicia el panel.
 - **Cambió la IP del PC** (por ejemplo, al reiniciar el router): `conectar-movil.bat` y la ventana de actividad muestran
